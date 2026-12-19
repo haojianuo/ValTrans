@@ -11,12 +11,9 @@
 
 ## 工作方式
 
-```
-游戏语音输出 → ValTrans 扬声器（虚拟音频设备） → VoxGo(WASAPI loopback)
-                                                  ├─ 本地 Whisper small 识别（faster-whisper, CPU int8）
-                                                  └─ 本机桥 127.0.0.1:8766 → DeepSeek deepseek-flash → 中文字幕浮窗
-队友语音回放 ← bridge/voice_passthrough.py（虚拟扬声器 → 物理耳机）
-```
+![ValTrans 工作方式](docs/images/workflow.png)
+
+> 图示源文件：[`docs/images/workflow.drawio`](docs/images/workflow.drawio)，可用 [draw.io](https://www.drawio.com/) 打开编辑。
 
 ## 目录结构（仓库内只保留源码）
 
@@ -30,6 +27,7 @@
 | `app/voxgo/` | 打过补丁的 VoxGo 源码（相对上游修改了 `asr/pipeline.py`、`asr/whisper_engine.py`） |
 | `app/config.json` | 高灵敏度的 Whisper 识别配置 |
 | `app/data/`、`app/assets/` | VoxGo 自带的合成短语提示与 FLEURS 语音样本（见 `ATTRIBUTION.md`） |
+| `docs/images/workflow.drawio`、`workflow.png` | 工作方式架构图（draw.io 可编辑源文件与导出的 PNG） |
 | `requirements.txt` | `runtime/venv312` 的 Python 依赖清单 |
 
 以下内容**不入库**（已写入 `.gitignore`）：`runtime/` 虚拟环境、`app/_internal/` 等上游打包运行库、`app/.models/` 模型文件、`app/voxgo.bak/` 备份、`app/user_settings.json`（含 API Key）、日志、遥测和统计数据。
