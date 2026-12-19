@@ -81,15 +81,22 @@ def launch_voxgo() -> subprocess.Popen:
 
 
 def launch_passthrough() -> subprocess.Popen | None:
-    """Hear teammates even when the ValComms app's own router is idle."""
+    """Hear teammates through the headset while VoxGo listens to the virtual speaker."""
     if not (VENV_PYTHONW.is_file() and PASSTHROUGH_SCRIPT.is_file()):
         logger.warning("voice passthrough unavailable (missing venv or script)")
         return None
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
+    command = [str(VENV_PYTHONW), str(PASSTHROUGH_SCRIPT)]
+    input_name = os.environ.get("VALTRANS_INPUT_NAME", "").strip()
+    output_name = os.environ.get("VALTRANS_OUTPUT_NAME", "").strip()
+    if input_name:
+        command += ["--input-name", input_name]
+    if output_name:
+        command += ["--output-name", output_name]
     child = subprocess.Popen(
-        [str(VENV_PYTHONW), str(PASSTHROUGH_SCRIPT)], cwd=str(ROOT), env=env,
+        command, cwd=str(ROOT), env=env,
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         close_fds=True,
     )

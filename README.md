@@ -12,9 +12,9 @@
 ## 工作方式
 
 ```
-游戏语音输出 → 瓦语通虚拟扬声器 → VoxGo(WASAPI loopback)
-                                   ├─ 本地 Whisper small 识别（faster-whisper, CPU int8）
-                                   └─ 本机桥 127.0.0.1:8766 → DeepSeek deepseek-flash → 中文字幕浮窗
+游戏语音输出 → ValTrans 扬声器（虚拟音频设备） → VoxGo(WASAPI loopback)
+                                                  ├─ 本地 Whisper small 识别（faster-whisper, CPU int8）
+                                                  └─ 本机桥 127.0.0.1:8766 → DeepSeek deepseek-flash → 中文字幕浮窗
 队友语音回放 ← bridge/voice_passthrough.py（虚拟扬声器 → 物理耳机）
 ```
 
@@ -54,7 +54,9 @@
    - 源语言：日语（Beta）
 7. 双击 `启动翻译.cmd`。
 
-语音回放默认查找 `瓦语通扬声器` 和 `XIBERIA T10`，换了虚拟声卡或耳机时请修改 `bridge/voice_passthrough.py` 里的 `DEFAULT_INPUT_NAME` / `DEFAULT_OUTPUT_NAME`，或启动时通过参数传入。
+语音回放默认查找 `ValTrans 扬声器` 和 `XIBERIA T10`。本仓库不附带虚拟声卡驱动，请先安装任意虚拟音频设备（例如 VB-CABLE），把它的播放端点重命名为 `ValTrans 扬声器`（Windows「设置 → 系统 → 声音 → 该设备 → 重命名」），再在游戏语音设置里把语音聊天输出选成它。换了虚拟声卡或耳机时，也可以修改 `bridge/voice_passthrough.py` 里的 `DEFAULT_INPUT_NAME` / `DEFAULT_OUTPUT_NAME`，或设置环境变量 `VALTRANS_INPUT_NAME` / `VALTRANS_OUTPUT_NAME`，也可以直接给 `voice_passthrough.py` 传 `--input-name` / `--output-name`。
+
+> 部分虚拟声卡驱动会在设备名后用括号显示驱动自己的名字（例如 `ValTrans 扬声器 (XXX Virtual Audio)`），这是驱动层信息，不影响本工具按 `ValTrans 扬声器` 匹配。
 
 ## 开源许可与声明
 

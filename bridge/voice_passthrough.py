@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Play whatever goes to the ValComms virtual speaker through the real headset.
+"""Play whatever goes to the ValTrans virtual speaker through the real headset.
 
-This is intentionally independent of the ValComms translation app. VoxGo
-listens to the same virtual speaker's WASAPI loopback for subtitles; this small
-forwarder makes the teammate voices audible through the XIBERIA headset.
+This is intentionally independent of third-party translator apps. VoxGo listens
+to the same virtual speaker's WASAPI loopback for subtitles; this small
+forwarder makes the teammate voices audible through the physical headset.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import time
 import pyaudiowpatch as pyaudio
 
 
-DEFAULT_INPUT_NAME = "瓦语通扬声器"
+DEFAULT_INPUT_NAME = "ValTrans 扬声器"
 DEFAULT_OUTPUT_NAME = "XIBERIA T10"
 FRAMES_PER_BUFFER = 480  # 10 ms at 48 kHz
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,8 +61,8 @@ def find_headset_output(p, wanted: str):
         name = str(info.get("name", ""))
         if int(info.get("maxOutputChannels", 0) or 0) <= 0:
             continue
-        # Never play back into ValComms/VoiceMeeter virtual endpoints.
-        if any(word in name.casefold() for word in ("valcomms", "瓦语通", "voicemeeter")):
+        # Never play back into ValTrans or other virtual endpoints.
+        if any(word in name.casefold() for word in ("valtrans", "virtual audio", "virtual cable", "vb-audio", "voicemeeter", "dubbing ai")):
             continue
         candidates.append(info)
         if wanted.casefold() in name.casefold():
@@ -134,7 +134,7 @@ def pump(p, input_info, output_info, logger) -> None:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Forward ValComms virtual speaker to headset")
+    parser = argparse.ArgumentParser(description="Forward the ValTrans virtual speaker to the headset")
     parser.add_argument("--input-name", default=DEFAULT_INPUT_NAME)
     parser.add_argument("--output-name", default=DEFAULT_OUTPUT_NAME)
     args = parser.parse_args(argv)
