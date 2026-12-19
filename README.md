@@ -1,0 +1,65 @@
+# ValTrans · 瓦罗兰特队友语音中文字幕
+
+基于开源项目 [VoxGo 0.7.1](https://github.com/zxbb1190/VoxGo_game_voice_trans) 的 Windows 实时字幕工具：只监听虚拟扬声器里的队友语音，用本地 Whisper 识别，再经本机翻译桥交给大模型翻成简体中文并显示浮窗。
+
+当前配置面向日语队友（日语优先，也兼容清晰的英语/韩语），并做了两处调整：
+
+- 放宽 VoxGo 的低置信度过滤，只要 Whisper 识别出非空文字就送去翻译；
+- 日语优先的识别与翻译提示词，内置《无畏契约 / VALORANT》特工名、报点、技能、武器术语对照。
+
+详细的当前用法、提示词说明、换模型方法和快捷键见 **[使用说明.md](使用说明.md)**。
+
+## 工作方式
+
+```
+游戏语音输出 → 瓦语通虚拟扬声器 → VoxGo(WASAPI loopback)
+                                   ├─ 本地 Whisper small 识别（faster-whisper, CPU int8）
+                                   └─ 本机桥 127.0.0.1:8766 → DeepSeek deepseek-flash → 中文字幕浮窗
+队友语音回放 ← bridge/voice_passthrough.py（虚拟扬声器 → 物理耳机）
+```
+
+## 目录结构（仓库内只保留源码）
+
+| 路径 | 说明 |
+|---|---|
+| `启动翻译.cmd` | 启动入口 |
+| `bridge/valtrans_launcher.py` | 同时启动翻译桥、语音回放和打过补丁的 VoxGo 源码 |
+| `bridge/auto_translate_proxy.py` | 本机自动语种翻译桥（只监听 `127.0.0.1:8766`，不落盘 Key 和原文） |
+| `bridge/voice_passthrough.py` | 把虚拟扬声器的声音转发到物理耳机（`--input-name` / `--output-name` 可改设备名） |
+| `app/main.py` | VoxGo 源码入口 |
+| `app/voxgo/` | 打过补丁的 VoxGo 源码（相对上游修改了 `asr/pipeline.py`、`asr/whisper_engine.py`） |
+| `app/config.json` | 高灵敏度的 Whisper 识别配置 |
+| `app/data/`、`app/assets/` | VoxGo 自带的合成短语提示与 FLEURS 语音样本（见 `ATTRIBUTION.md`） |
+| `requirements.txt` | `runtime/venv312` 的 Python 依赖清单 |
+
+以下内容**不入库**（已写入 `.gitignore`）：`runtime/` 虚拟环境、`app/_internal/` 等上游打包运行库、`app/.models/` 模型文件、`app/voxgo.bak/` 备份、`app/user_settings.json`（含 API Key）、日志、遥测和统计数据。
+
+## 从源码运行
+
+> 仅支持 Windows 11 x64。仓库不含 VoxGo 的打包运行库和模型，需要自己补齐。
+
+1. 安装 Python 3.12 x64、Git，并准备一个可用的 DeepSeek API Key。
+2. 从上游 [VoxGo Releases](https://github.com/zxbb1190/VoxGo_game_voice_trans/releases) 下载 **0.7.1 Windows Lite** 包，解压到 `app/`，确保存在 `app/_internal/VoxGoApp.exe`。
+3. 用本仓库的 `app/voxgo/`、`app/main.py`、`app/config.json` 覆盖到 `app/` 对应位置。
+4. 在仓库根目录创建依赖环境并安装依赖：
+   ```powershell
+   py -3.12 -m venv runtime\venv312
+   runtime\venv312\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+5. 首次启动 VoxGo 时按提示下载 Whisper `small` 模型（ModelScope 源）；离线环境需自行放到 `app/.models/modelscope/Systran/faster-whisper-small/`。
+6. 在 VoxGo 设置里把翻译设为 OpenAI 兼容接口：
+   - 接口地址：`http://127.0.0.1:8766/v1/chat/completions`
+   - 模型：`deepseek-flash`（可换，桥会按模型名自动路由到对应平台）
+   - API Key：你自己的密钥
+   - 源语言：日语（Beta）
+7. 双击 `启动翻译.cmd`。
+
+语音回放默认查找 `瓦语通扬声器` 和 `XIBERIA T10`，换了虚拟声卡或耳机时请修改 `bridge/voice_passthrough.py` 里的 `DEFAULT_INPUT_NAME` / `DEFAULT_OUTPUT_NAME`，或启动时通过参数传入。
+
+## 开源许可与声明
+
+- 本项目基于 [VoxGo](https://github.com/zxbb1190/VoxGo_game_voice_trans)（GPL-3.0），整体以 **GPL-3.0** 发布，见 [LICENSE](LICENSE)。分发修改版时请保留上游版权与许可声明，并提供对应源代码。
+- `app/voxgo/ui/_opencc/` 内的 OpenCC 组件遵循其自带 `LICENSE.txt` / `NOTICE.txt`。
+- `app/assets/speech-samples/` 来自 Google FLEURS，遵循 CC BY 4.0，署名见 `app/assets/speech-samples/ATTRIBUTION.md`。
+- 本项目为独立项目，未经 Riot Games 认可或授权；VALORANT、无畏契约、瓦罗兰特及相关商标归 Riot Games 所有。
+- 使用第三方云服务（如 DeepSeek）产生的费用和数据处理由使用者自行承担；请遵守游戏与云服务条款，并在采集/上传队友语音前征得同意。

@@ -1,0 +1,423 @@
+"""Shared UI configuration models and helper functions."""
+
+import platform
+from dataclasses import dataclass
+from voxgo.config.models import (
+    OverlayConfig as OverlayConfig,
+    HotkeyConfig as HotkeyConfig,
+    RuntimeConfig as RuntimeConfig,
+    DebugConfig as DebugConfig,
+)
+from typing import Optional
+
+from PyQt5.QtCore import QTimer
+from PyQt5.QtWidgets import QPushButton
+
+from voxgo.app_info import APP_VERSION
+from voxgo.asr.model_download import (
+    normalize_model_download_endpoint,
+    normalize_model_download_source,
+)
+from voxgo.audio.capture import (
+    LATENCY_MODE_ACCURATE,
+    LATENCY_MODE_BALANCED,
+    LATENCY_MODE_CUSTOM,
+    LATENCY_MODE_FAST,
+    AudioConfig,
+    apply_audio_latency_preset,
+    normalize_latency_mode,
+)
+from voxgo.i18n import (
+    UI_LANGUAGE_ZH,
+    uses_english_source,
+    language_label,
+    normalize_ui_language,
+    ui_text, localize_text, localized_output,
+)
+from voxgo.config.manager import translation_snapshot
+from voxgo.translation import TRANSLATION_PROVIDERS, TranslationConfig, normalize_translation_provider
+from voxgo.languages import (
+    LANGUAGE_NAMES, OPPOSITE_LANGUAGE as OPPOSITE_LANGUAGE, SPEECH_LANGUAGE_CODES,
+    normalize_language_code, translation_direction_error,
+)
+
+
+# Compatibility names used by the UI; normalization has one implementation.
+_normalize_model_download_endpoint = normalize_model_download_endpoint
+_normalize_model_download_source = normalize_model_download_source
+
+
+LANGUAGE_OPTIONS = tuple(LANGUAGE_NAMES.items())
+LANGUAGE_LABELS = dict(LANGUAGE_OPTIONS)
+WHISPER_DEVICE_OPTIONS = (
+    ("auto", "自动检测（GPU 优先）"),
+    ("cuda", "NVIDIA GPU / CUDA"),
+    ("cpu", "CPU"),
+)
+WHISPER_DEVICE_LABELS = dict(WHISPER_DEVICE_OPTIONS)
+WHISPER_DOWNLOAD_SOURCE_OPTIONS = (
+    ("modelscope", "ModelScope 国内源（推荐）"),
+    ("huggingface", "官方 Hugging Face"),
+    ("custom_hf_endpoint", "自定义 Hugging Face Endpoint"),
+)
+TRANSLATION_TEST_COOLDOWN_SECONDS = 5
+AUDIO_LATENCY_MODE_OPTIONS = (
+    (LATENCY_MODE_FAST, "极速 / 游戏性能（推荐）"),
+    (LATENCY_MODE_BALANCED, "均衡"),
+    (LATENCY_MODE_ACCURATE, "准确"),
+    (LATENCY_MODE_CUSTOM, "自定义"),
+)
+
+
+def _hotkey_label(value: str) -> str:
+    return str(value or "").strip() or "未设置"
+
+
+def _ui_language(config) -> str:
+    return normalize_ui_language(getattr(config or RuntimeConfig(), "language", UI_LANGUAGE_ZH))
+
+
+def _tr(language: str, zh: str, en: str) -> str:
+    return ui_text(language, zh, en)
+
+
+def _speech_language_options(ui_language: str):
+    return tuple((code, language_label(code, ui_language, include_beta=True)) for code in SPEECH_LANGUAGE_CODES)
+
+
+@localized_output("ui_language")
+def _whisper_device_options(ui_language: str):
+    if uses_english_source(ui_language):
+        return (
+            ("auto", "Auto detect (GPU first)"),
+            ("cuda", "NVIDIA GPU / CUDA"),
+            ("cpu", "CPU"),
+        )
+    return WHISPER_DEVICE_OPTIONS
+
+
+@localized_output("ui_language")
+def _model_download_source_options(ui_language: str):
+    if uses_english_source(ui_language):
+        return (
+            ("modelscope", "ModelScope mirror (Recommended in China)"),
+            ("huggingface", "Official Hugging Face"),
+            ("custom_hf_endpoint", "Custom Hugging Face Endpoint"),
+        )
+    return WHISPER_DOWNLOAD_SOURCE_OPTIONS
+
+
+@localized_output("ui_language")
+def _audio_latency_mode_options(ui_language: str):
+    if uses_english_source(ui_language):
+        return (
+            (LATENCY_MODE_FAST, "Fast / Game Performance (Recommended)"),
+            (LATENCY_MODE_BALANCED, "Balanced"),
+            (LATENCY_MODE_ACCURATE, "Accurate"),
+            (LATENCY_MODE_CUSTOM, "Custom"),
+        )
+    return AUDIO_LATENCY_MODE_OPTIONS
+
+
+@localized_output("ui_language")
+def _update_channel_options(ui_language: str):
+    if uses_english_source(ui_language):
+        return (
+            ("stable", "Stable"),
+            ("beta", "Beta"),
+        )
+    return UPDATE_CHANNEL_OPTIONS
+
+
+def _hotkey_label_for_ui(value: str, ui_language: str) -> str:
+    return str(value or "").strip() or _tr(ui_language, "未设置", "Not set")
+
+
+def _copy_runtime_config(config):
+    copied = RuntimeConfig(
+        setup_completed=bool(getattr(config, "setup_completed", False)),
+        first_subtitle_at=getattr(config, "first_subtitle_at", ""),
+        first_translation_at=getattr(config, "first_translation_at", ""),
+        subtitle_check_completed=bool(getattr(config, "subtitle_check_completed", False)),
+        community_invitation_seen=bool(getattr(config, "community_invitation_seen", False)),
+        community_invitation_dismissed=bool(getattr(config, "community_invitation_dismissed", False)),
+        language=normalize_ui_language(getattr(config, "language", UI_LANGUAGE_ZH)),
+        close_action=getattr(config, "close_action", "ask"),
+        close_action_remember=bool(getattr(config, "close_action_remember", False)),
+        telemetry_consent=getattr(config, 'telemetry_consent', 'unknown'),
+        telemetry_consent_version=getattr(config, 'telemetry_consent_version', 0),
+        telemetry_epoch=getattr(config, 'telemetry_epoch', ''),
+        **{key: getattr(config, key, default) for key, default in (('basic_install_seed', ''), ('basic_first_run_date', ''), ('telemetry_v2_migrated', False), ('telemetry_install_origin', 'historical_install'), ('full_telemetry_source', 'migration_unknown'))},
+    )
+    copied._telemetry_consent_changed = bool(getattr(config, '_telemetry_consent_changed', False))
+    return copied
+
+
+def _start_button_cooldown(button: QPushButton, idle_text: str, seconds: int = TRANSLATION_TEST_COOLDOWN_SECONDS):
+    def tick(remaining: int):
+        try:
+            if remaining <= 0:
+                button.setText(idle_text)
+                button.setEnabled(True)
+                return
+            button.setText(f"{idle_text}（{remaining}s）")
+            button.setEnabled(False)
+            QTimer.singleShot(1000, lambda: tick(remaining - 1))
+        except RuntimeError:
+            return
+
+    tick(max(0, int(seconds)))
+
+
+def _normalize_language_code(value: str, default: str = "en") -> str:
+    return normalize_language_code(value, default)
+
+
+def _translation_language_notice(config, ui_language: str) -> str:
+    error = translation_direction_error(config.provider, config.source_lang, config.target_lang)
+    if error:
+        if config.provider == "local":
+            return _tr(ui_language,
+                "离线翻译仅支持英语 ↔ 中文。其他支持的语言方向需自行选择在线服务并配置 API Key；不会自动切换。",
+                "Offline supports English ↔ Chinese only. Other supported directions require an online provider and your API key. No automatic switch.")
+        return _tr(ui_language, "不支持此语言方向，请选择可用的源语言和目标语言。",
+                   "Unsupported direction: select an available source and target language.")
+    return ""
+
+
+def _normalize_whisper_device(value: str) -> str:
+    value = (value or "").strip().lower()
+    aliases = {
+        "gpu": "cuda",
+        "nvidia": "cuda",
+        "nvidia gpu": "cuda",
+        "自动": "auto",
+        "自动检测": "auto",
+    }
+    value = aliases.get(value, value)
+    return value if value in WHISPER_DEVICE_LABELS else "auto"
+
+
+@dataclass
+class AudioDeviceConfig:
+    source_mode: str = "system"
+    process_path: str = ""
+    process_id: int = 0
+    process_started: int = 0
+    latency_mode: str = LATENCY_MODE_FAST
+    input_device_index: Optional[int] = None
+    input_device_name: str = ""
+    input_device_id: str = ""
+    chunk_duration_ms: int = 120
+    speech_threshold_blocks: int = 2
+    silence_limit_blocks: int = 3
+    max_buffer_blocks: int = 100
+    max_speech_seconds: float = 3.0
+    pre_roll_ms: int = 300
+    speech_idle_timeout_ms: int = 350
+    min_segment_seconds: float = 0.30
+    min_segment_peak_margin_db: float = 1.0
+
+
+@dataclass
+class WhisperDeviceConfig:
+    device: str = "cpu"
+    model_size: str = "small"
+    fast_model_size: str = "base"
+    pure_english_environment: bool = False
+    enable_english_model: bool = False
+    english_model_size: str = "small.en"
+    fast_english_model_size: str = ""
+    multilingual_asr_strategy: str = "legacy"
+    model_download_source: str = "modelscope"
+    model_download_endpoint: str = ""
+    cpu_threads: int = 2
+
+
+UPDATE_CHANNEL_OPTIONS = (
+    ("stable", "稳定版"),
+    ("beta", "Beta"),
+)
+
+
+def _copy_translation_config(config: TranslationConfig) -> TranslationConfig:
+    return translation_snapshot(config)
+
+
+def _copy_audio_config(config) -> AudioConfig:
+    audio_config = AudioConfig()
+    for key, value in getattr(config, "__dict__", {}).items():
+        if hasattr(audio_config, key):
+            setattr(audio_config, key, value)
+    audio_config.latency_mode = normalize_latency_mode(getattr(audio_config, "latency_mode", LATENCY_MODE_BALANCED))
+    apply_audio_latency_preset(audio_config)
+    return audio_config
+
+
+def _device_label(device: Optional[dict]) -> str:
+    if not device:
+        return "自动选择"
+    device_type = "系统声音" if device.get("is_loopback") else "输入设备"
+    return (
+        f"[{device_type}] [{device.get('index')}] {device.get('name', '')} "
+        f"({device.get('sample_rate') or 0}Hz/{device.get('channels') or 0}ch)"
+    )
+
+
+def _format_bool(value, ui_language: str) -> str:
+    return _tr(ui_language, "是", "yes") if bool(value) else _tr(ui_language, "否", "no")
+
+
+@localized_output("ui_language")
+def _recognition_runtime_lines(latency: dict, ui_language: str) -> list:
+    if uses_english_source(ui_language):
+        return [
+            "### Recognition Runtime",
+            f"- Response mode: {latency.get('latency_mode') or 'unknown'}",
+            f"- Candidate labels: {latency.get('candidate_labels') or 'none'}",
+            f"- Segment voice / total: {latency.get('segment_voice_ms', 0)} ms / {latency.get('segment_total_ms', 0)} ms",
+            f"- Whisper model: {latency.get('whisper_model_size') or 'unknown'}",
+            f"- Whisper device: {latency.get('whisper_device') or 'unknown'}",
+            f"- Whisper compute type: {latency.get('whisper_compute_type') or 'unknown'}",
+            f"- Whisper CPU threads: {latency.get('whisper_cpu_threads', 0)}",
+            f"- English fast path allowed: {_format_bool(latency.get('fast_path_allowed'), ui_language)}",
+            f"- English fast path ready: {_format_bool(latency.get('fast_path_ready'), ui_language)}",
+        ]
+    return [
+        "### 识别运行信息",
+        f"- 响应模式：{latency.get('latency_mode') or 'unknown'}",
+        f"- 候选标签：{latency.get('candidate_labels') or 'none'}",
+        f"- 语音片段 / 总片段：{latency.get('segment_voice_ms', 0)} ms / {latency.get('segment_total_ms', 0)} ms",
+        f"- Whisper 模型：{latency.get('whisper_model_size') or 'unknown'}",
+        f"- Whisper 设备：{latency.get('whisper_device') or 'unknown'}",
+        f"- Whisper 计算类型：{latency.get('whisper_compute_type') or 'unknown'}",
+        f"- Whisper CPU 线程：{latency.get('whisper_cpu_threads', 0)}",
+        f"- 英文快路径允许：{_format_bool(latency.get('fast_path_allowed'), ui_language)}",
+        f"- 英文快路径就绪：{_format_bool(latency.get('fast_path_ready'), ui_language)}",
+    ]
+
+
+@localized_output("ui_language")
+def _build_feedback_report(
+    translation_config: TranslationConfig,
+    whisper_config,
+    debug_config: DebugConfig,
+    app_version: str,
+    runtime_dir: str,
+    last_latency_summary: Optional[dict],
+    selected_audio_device: str,
+    ui_language: str = UI_LANGUAGE_ZH,
+) -> str:
+    provider = normalize_translation_provider(getattr(translation_config, "provider", "openai_compatible"))
+    provider_label = localize_text(ui_language, TRANSLATION_PROVIDERS.get(provider, provider))
+    # Build from known diagnostic fields, never arbitrary config/log strings.
+    source = last_latency_summary or {}
+    paint_line = []
+    paint_keys = ("voice_to_paint_ms", "voice_to_paint_p50_ms", "voice_to_paint_p95_ms", "voice_to_paint_count")
+    if all(type(source.get(k)) is int and 0 <= source[k] <= 3600000 for k in paint_keys):
+        label = _tr(ui_language, "语音结束到字幕绘制（最近 / P50 / P95，毫秒）", "Voice end to subtitle paint (latest / P50 / P95, ms)")
+        paint_line = [f"- {label}: {source[paint_keys[0]]} / {source[paint_keys[1]]} / {source[paint_keys[2]]} (n={source[paint_keys[3]]})"]
+    latency = {}
+    for key in ('wait_ms', 'recognition_ms', 'translation_ms', 'overlay_ms', 'total_ms',
+                'segment_voice_ms', 'segment_total_ms', 'whisper_cpu_threads'):
+        value = source.get(key, 0)
+        latency[key] = value if type(value) is int and 0 <= value <= 3600000 else 0
+    for key, allowed in {
+        'latency_mode': {'fast', 'balanced', 'accurate', 'custom'},
+        'whisper_model_size': {'tiny', 'tiny.en', 'base', 'base.en', 'small', 'small.en', 'medium', 'medium.en', 'large', 'large-v2', 'large-v3', 'turbo'},
+        'whisper_device': {'cpu', 'cuda', 'auto'},
+        'whisper_compute_type': {'auto', 'int8', 'float16', 'float32', 'int8_float16'},
+    }.items():
+        value = source.get(key, '')
+        latency[key] = value if isinstance(value, str) and value in allowed else 'unknown'
+    labels = str(source.get('candidate_labels', '')).split(',')
+    latency['candidate_labels'] = ','.join(label for label in labels
+        if label in {'candidate', 'short_segment', 'low_confidence'})
+    for key in ('fast_path_allowed', 'fast_path_ready'):
+        latency[key] = source.get(key) is True
+    model = 'OPUS-MT en/zh' if provider == 'local' else localize_text(ui_language, 'custom / not shared')
+    device = getattr(whisper_config, 'device', 'unknown')
+    device = device if device in ('cpu', 'cuda', 'auto') else 'unknown'
+    import re
+    app_version = app_version if re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?', app_version or '') else APP_VERSION
+    if uses_english_source(ui_language):
+        return "\n".join([
+            "## VoxGo Feedback",
+            "",
+            "### Basic Info",
+            f"- VoxGo version: {app_version or APP_VERSION}",
+            "- Package: Lite / Full (keep the one you used)",
+            f"- Windows version: {platform.win32_ver()[0]} {platform.win32_ver()[1]}",
+            "- Game:",
+            "- Bluetooth headset: yes / no",
+            "",
+            "### Current Settings",
+            f"- Translation provider: {provider_label}",
+            f"- Model: {model}",
+            f"- Recognition device (configured): {device}",
+            f"- Debug mode: {_tr(ui_language, '开启', 'on') if getattr(debug_config, 'enabled', False) else _tr(ui_language, '关闭', 'off')}",
+            "",
+            "### Latest Latency",
+            f"- Queue wait: {latency.get('wait_ms', 0)} ms",
+            f"- Recognition: {latency.get('recognition_ms', 0)} ms",
+            f"- Translation: {latency.get('translation_ms', 0)} ms",
+            f"- Overlay update: {latency.get('overlay_ms', 0)} ms",
+            f"- Total: {latency.get('total_ms', 0)} ms",
+            *paint_line,
+            "",
+            *_recognition_runtime_lines(latency, ui_language),
+            "",
+            "- Tray / shutdown / recent error code: not recorded",
+            "",
+            "### Problem Type",
+            "- Startup failed / no sound / sound but no subtitles / inaccurate recognition / slow translation / mobile mirror failed / other",
+            "",
+            "### Reproduction Steps",
+            "1. ",
+            "2. ",
+            "3. ",
+            "",
+            "### Expected Result",
+            "",
+            "### Actual Result",
+        ])
+    return "\n".join([
+        "## VoxGo 反馈",
+        "",
+        "### 基本信息",
+        f"- VoxGo 版本：{app_version or APP_VERSION}",
+        "- 包类型：Lite / Full（请保留实际使用的一项）",
+        f"- Windows 版本：{platform.win32_ver()[0]} {platform.win32_ver()[1]}",
+        "- 游戏名：",
+        "- 是否使用蓝牙耳机：是 / 否",
+        "",
+        "### 当前配置",
+        f"- 翻译服务：{provider_label}",
+        f"- 模型名：{model}",
+        f"- 识别设备（配置）：{device}",
+        f"- 调试模式：{'开启' if getattr(debug_config, 'enabled', False) else '关闭'}",
+        "",
+        "### 最近一次延迟",
+        f"- 队列等待：{latency.get('wait_ms', 0)} ms",
+        f"- 识别耗时：{latency.get('recognition_ms', 0)} ms",
+        f"- 翻译耗时：{latency.get('translation_ms', 0)} ms",
+        f"- 浮窗更新：{latency.get('overlay_ms', 0)} ms",
+        f"- 总延迟：{latency.get('total_ms', 0)} ms",
+        *paint_line,
+        "",
+        *_recognition_runtime_lines(latency, ui_language),
+        "",
+        "- 托盘 / 退出 / 最近错误码：未记录",
+        "",
+        "### 问题类型",
+        "- 启动失败 / 无声音 / 有声音无字幕 / 识别不准 / 翻译慢 / 手机同步失败 / 其他",
+        "",
+        "### 复现步骤",
+        "1. ",
+        "2. ",
+        "3. ",
+        "",
+        "### 期望结果",
+        "",
+        "### 实际结果",
+    ])

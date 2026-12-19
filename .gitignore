@@ -1,0 +1,39 @@
+# --- 本地运行环境 / 大型二进制（从上游 VoxGo 发行包获取，不入库）---
+/runtime/
+/app/_internal/
+/app/_updater/
+/app/.models/
+/app/voxgo.bak/
+/app/*.exe
+/app/venv/
+/venv/
+.venv/
+
+# --- Python 缓存 ---
+**/__pycache__/
+*.py[cod]
+*.pyo
+
+# --- 个人配置、密钥、遥测与日志（user_settings.json 里有明文 API Key，禁止入库）---
+/app/user_settings.json
+/app/app.log
+/app/stderr.log
+/app/stdout.log
+/app/analytics/
+/app/analytics-basic/
+/app/telemetry_consent.json
+/app/.telemetry-settings.lock
+/app/patch-base.json
+/app/diagnostics/
+/logs/
+*.log
+
+# --- 根目录预览图（发布前确认无个人信息后再手动添加）---
+/*.png
+
+# --- 编辑器与系统文件 ---
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

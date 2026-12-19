@@ -1,0 +1,13 @@
+{
+  "whisper": {
+    "beam_size": 1,
+    "vad_filter": false,
+    "condition_on_previous_text": false,
+    "temperature": 0.0,
+    "language": "auto",
+    "model_dir": ".models",
+    "min_language_probability": 0.0,
+    "asr_impact_mode": "normal",
+    "no_speech_threshold": 0.9
+  }
+}
