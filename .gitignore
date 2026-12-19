@@ -1,5 +1,6 @@
 # --- 本地运行环境 / 大型二进制（从上游 VoxGo 发行包获取，不入库）---
 /runtime/
+/bridge/audio_config.json
 /app/_internal/
 /app/_updater/
 /app/.models/

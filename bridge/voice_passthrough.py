@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import json
 import logging
+import os
 from pathlib import Path
 import time
 
@@ -17,11 +19,44 @@ import pyaudiowpatch as pyaudio
 
 
 DEFAULT_INPUT_NAME = "ValTrans 扬声器"
-DEFAULT_OUTPUT_NAME = "XIBERIA T10"
+DEFAULT_OUTPUT_NAME = ""  # empty = follow Windows' current default playback device
 FRAMES_PER_BUFFER = 480  # 10 ms at 48 kHz
 ROOT = Path(__file__).resolve().parents[1]
 LOG_FILE = ROOT / "logs" / "audio-passthrough.log"
+CONFIG_FILE = Path(__file__).resolve().parent / "audio_config.json"
+VIRTUAL_OUTPUT_KEYWORDS = ("valtrans", "virtual audio", "virtual cable", "vb-audio", "voicemeeter", "dubbing ai")
 _mutex_handle = None
+
+
+def is_virtual_endpoint(name: str) -> bool:
+    folded = name.casefold()
+    return any(word in folded for word in VIRTUAL_OUTPUT_KEYWORDS)
+
+
+def load_audio_config(logger: logging.Logger) -> dict:
+    """Read optional local device overrides from bridge/audio_config.json."""
+    try:
+        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        logger.warning("无法读取 %s：%s", CONFIG_FILE, exc)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def resolve_device_setting(cli_value: str | None, env_name: str, config_key: str,
+                           default: str, config: dict, logger: logging.Logger) -> str:
+    """Priority: command-line argument > environment variable > local config file > default."""
+    if cli_value and cli_value.strip():
+        return cli_value.strip()
+    env_value = os.environ.get(env_name, "").strip()
+    if env_value:
+        return env_value
+    config_value = config.get(config_key)
+    if isinstance(config_value, str) and config_value.strip():
+        return config_value.strip()
+    return default
 
 
 def setup_logging() -> None:
@@ -62,18 +97,44 @@ def find_headset_output(p, wanted: str):
         if int(info.get("maxOutputChannels", 0) or 0) <= 0:
             continue
         # Never play back into ValTrans or other virtual endpoints.
-        if any(word in name.casefold() for word in ("valtrans", "virtual audio", "virtual cable", "vb-audio", "voicemeeter", "dubbing ai")):
+        if is_virtual_endpoint(name):
             continue
         candidates.append(info)
-        if wanted.casefold() in name.casefold():
+        if wanted and wanted.casefold() in name.casefold():
             return info
-    # If the named headset is not connected, use Windows' current default
-    # physical WASAPI output rather than falling silent.
+    # No explicit device (or it is not plugged in): follow Windows' current
+    # default physical WASAPI output rather than falling silent.
     default_index = int(wasapi.get("defaultOutputDevice", -1))
     for info in candidates:
         if int(info["index"]) == default_index:
             return info
     return candidates[0] if candidates else None
+
+
+def list_devices() -> int:
+    """Print selectable loopback inputs and physical outputs, then exit."""
+    p = pyaudio.PyAudio()
+    try:
+        wasapi = p.get_host_api_info_by_type(pyaudio.paWASAPI)
+        host_index = int(wasapi["index"])
+        default_index = int(wasapi.get("defaultOutputDevice", -1))
+        print("虚拟扬声器 / 可监听的 loopback 输入：")
+        for info in p.get_loopback_device_info_generator():
+            if int(info.get("maxInputChannels", 0) or 0) > 0:
+                print("  -", info.get("name"))
+        print("物理输出设备（可填到 output_name / VALTRANS_OUTPUT_NAME）：")
+        for index in range(p.get_device_count()):
+            info = p.get_device_info_by_index(index)
+            if int(info.get("hostApi", -1)) != host_index or info.get("isLoopbackDevice"):
+                continue
+            name = str(info.get("name", ""))
+            if int(info.get("maxOutputChannels", 0) or 0) <= 0 or is_virtual_endpoint(name):
+                continue
+            mark = "（当前系统默认）" if index == default_index else ""
+            print("  -", name + mark)
+    finally:
+        p.terminate()
+    return 0
 
 
 def convert_channels(data: bytes, in_channels: int, out_channels: int) -> bytes:
@@ -134,26 +195,43 @@ def pump(p, input_info, output_info, logger) -> None:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Forward the ValTrans virtual speaker to the headset")
-    parser.add_argument("--input-name", default=DEFAULT_INPUT_NAME)
-    parser.add_argument("--output-name", default=DEFAULT_OUTPUT_NAME)
+    parser = argparse.ArgumentParser(description="Forward the ValTrans virtual speaker to a physical playback device")
+    parser.add_argument("--input-name", default=None,
+                        help=f"要监听的虚拟扬声器名称（默认：{DEFAULT_INPUT_NAME}；也可用环境变量 VALTRANS_INPUT_NAME 或 bridge/audio_config.json）")
+    parser.add_argument("--output-name", default=None,
+                        help="要回放到的物理输出设备名（留空则跟随 Windows 默认播放设备；也可用环境变量 VALTRANS_OUTPUT_NAME 或 bridge/audio_config.json）")
+    parser.add_argument("--list-devices", action="store_true", help="列出可选的扬声器和物理输出设备名称后退出")
     args = parser.parse_args(argv)
+    if args.list_devices:
+        return list_devices()
     setup_logging()
     logger = logging.getLogger("valtrans.passthrough")
+    config = load_audio_config(logger)
+    input_name = resolve_device_setting(args.input_name, "VALTRANS_INPUT_NAME", "input_name",
+                                        DEFAULT_INPUT_NAME, config, logger)
+    output_name = resolve_device_setting(args.output_name, "VALTRANS_OUTPUT_NAME", "output_name",
+                                         DEFAULT_OUTPUT_NAME, config, logger)
     if not acquire_single_instance():
         logger.info("another passthrough is already running; exiting")
         return 0
-    logger.info("voice passthrough started")
+    logger.info("voice passthrough started (input=%r output=%r)", input_name, output_name)
     while True:
         p = None
         try:
             p = pyaudio.PyAudio()
-            capture_info = find_loopback_capture(p, args.input_name)
-            output_info = find_headset_output(p, args.output_name)
+            capture_info = find_loopback_capture(p, input_name)
+            output_info = find_headset_output(p, output_name)
             if capture_info is None:
-                raise RuntimeError(f"找不到虚拟扬声器：{args.input_name}")
+                raise RuntimeError(f"找不到虚拟扬声器：{input_name}（运行 --list-devices 查看可用设备名，或检查 audio_config.json / VALTRANS_INPUT_NAME）")
             if output_info is None:
-                raise RuntimeError("找不到可用的物理耳机输出")
+                raise RuntimeError("找不到可用的物理输出设备（运行 --list-devices 查看设备名）")
+            actual_output = str(output_info.get("name", ""))
+            if output_name and output_name.casefold() not in actual_output.casefold():
+                logger.warning("未找到名为 %r 的输出设备，改用系统默认输出：[%s] %s",
+                               output_name, output_info.get("index"), actual_output)
+            elif not output_name:
+                logger.info("未指定输出设备，使用系统默认播放设备：[%s] %s",
+                            output_info.get("index"), actual_output)
             pump(p, capture_info, output_info, logger)
         except Exception as exc:
             logger.warning("passthrough retry: %s: %s", type(exc).__name__, exc)

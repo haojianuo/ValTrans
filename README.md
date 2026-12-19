@@ -22,7 +22,8 @@
 | `启动翻译.cmd` | 启动入口 |
 | `bridge/valtrans_launcher.py` | 同时启动翻译桥、语音回放和打过补丁的 VoxGo 源码 |
 | `bridge/auto_translate_proxy.py` | 本机自动语种翻译桥（只监听 `127.0.0.1:8766`，不落盘 Key 和原文） |
-| `bridge/voice_passthrough.py` | 把虚拟扬声器的声音转发到物理耳机（`--input-name` / `--output-name` 可改设备名） |
+| `bridge/voice_passthrough.py` | 把虚拟扬声器的声音转发到物理耳机（默认跟随 Windows 默认播放设备，`--list-devices` 查看设备名） |
+| `bridge/audio_config.example.json` | 本地设备配置模板，复制为 `bridge/audio_config.json` 后可指定输入/输出设备名（该文件不入库） |
 | `app/main.py` | VoxGo 源码入口 |
 | `app/voxgo/` | 打过补丁的 VoxGo 源码（相对上游修改了 `asr/pipeline.py`、`asr/whisper_engine.py`） |
 | `app/config.json` | 高灵敏度的 Whisper 识别配置 |
@@ -52,7 +53,13 @@
    - 源语言：日语（Beta）
 7. 双击 `启动翻译.cmd`。
 
-语音回放默认查找 `ValTrans 扬声器` 和 `XIBERIA T10`。本仓库不附带虚拟声卡驱动，请先安装任意虚拟音频设备（例如 VB-CABLE），把它的播放端点重命名为 `ValTrans 扬声器`（Windows「设置 → 系统 → 声音 → 该设备 → 重命名」），再在游戏语音设置里把语音聊天输出选成它。换了虚拟声卡或耳机时，也可以修改 `bridge/voice_passthrough.py` 里的 `DEFAULT_INPUT_NAME` / `DEFAULT_OUTPUT_NAME`，或设置环境变量 `VALTRANS_INPUT_NAME` / `VALTRANS_OUTPUT_NAME`，也可以直接给 `voice_passthrough.py` 传 `--input-name` / `--output-name`。
+### 音频设备设置
+
+- **虚拟扬声器**：本仓库不附带虚拟声卡驱动，请先安装任意虚拟音频设备（例如 VB-CABLE），把它的播放端点重命名为 `ValTrans 扬声器`（Windows「设置 → 系统 → 声音 → 该设备 → 重命名」），再在游戏语音设置里把语音聊天输出选成它。设备名不同时，可修改下面的 `input_name` 或设置环境变量 `VALTRANS_INPUT_NAME`。
+- **耳机回放**：`voice_passthrough.py` 默认把 `ValTrans 扬声器` 的声音转发到 **Windows 当前默认播放设备**（自动跳过虚拟声卡），不需要改代码。想指定某个耳机时，复制 `bridge/audio_config.example.json` 为 `bridge/audio_config.json`（已加入 `.gitignore`，不会入库），把 `output_name` 填成耳机名称，例如 `{ "output_name": "你的耳机名" }`；也可以设置环境变量 `VALTRANS_OUTPUT_NAME`，或直接给脚本传 `--output-name`。
+- **查看设备名**：运行 `runtime\venv312\Scripts\python.exe bridge\voice_passthrough.py --list-devices`，会列出当前可监听的虚拟扬声器和可用的物理输出设备。
+
+配置优先级：命令行参数 > 环境变量（`VALTRANS_INPUT_NAME` / `VALTRANS_OUTPUT_NAME`）> `bridge/audio_config.json` > 默认值（输入 `ValTrans 扬声器`，输出跟随 Windows 默认播放设备）。
 
 > 部分虚拟声卡驱动会在设备名后用括号显示驱动自己的名字（例如 `ValTrans 扬声器 (XXX Virtual Audio)`），这是驱动层信息，不影响本工具按 `ValTrans 扬声器` 匹配。
 
