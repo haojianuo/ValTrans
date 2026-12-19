@@ -9,7 +9,7 @@
         <mxCell id="title" value="ValTrans 工作方式" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=22;fontStyle=1;fontColor=#111827;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
           <mxGeometry x="40" y="20" width="400" height="32" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="只截取队友语音 · 本地识别 · DeepSeek 翻译 · 原声回放" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#6b7280;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
+        <mxCell id="subtitle" value="只截取队友语音 · 本地识别 · 云端翻译 · 原声回放" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#6b7280;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
           <mxGeometry x="42" y="56" width="560" height="20" as="geometry" />
         </mxCell>
 
@@ -25,11 +25,11 @@
         <mxCell id="e" value="本机翻译桥&#xa;127.0.0.1:8766" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1f2937;fontSize=14;fontFamily=Microsoft YaHei;strokeWidth=1.5;arcSize=10;convertToSvg=1;" vertex="1" parent="1">
           <mxGeometry x="870" y="102" width="220" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="g" value="DeepSeek 云端翻译&#xa;deepseek-flash（关闭思考）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1f2937;fontSize=14;fontFamily=Microsoft YaHei;strokeWidth=1.5;arcSize=10;convertToSvg=1;" vertex="1" parent="1">
-          <mxGeometry x="870" y="235" width="220" height="76" as="geometry" />
+        <mxCell id="g" value="云端大模型翻译&#xa;DeepSeek / Qwen / GLM&#xa;硅基流动等 · 按模型名路由" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#1f2937;fontSize=14;fontFamily=Microsoft YaHei;strokeWidth=1.5;arcSize=10;convertToSvg=1;" vertex="1" parent="1">
+          <mxGeometry x="870" y="222" width="220" height="94" as="geometry" />
         </mxCell>
         <mxCell id="h" value="中文字幕浮窗&#xa;日语 → 简体中文" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#1f2937;fontSize=14;fontFamily=Microsoft YaHei;strokeWidth=1.5;arcSize=10;convertToSvg=1;" vertex="1" parent="1">
-          <mxGeometry x="870" y="361" width="220" height="72" as="geometry" />
+          <mxGeometry x="870" y="366" width="220" height="72" as="geometry" />
         </mxCell>
 
         <mxCell id="f" value="语音回放&#xa;voice_passthrough.py" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#1f2937;fontSize=14;fontFamily=Microsoft YaHei;strokeWidth=1.5;arcSize=10;convertToSvg=1;" vertex="1" parent="1">
@@ -80,10 +80,10 @@
           <mxGeometry x="807" y="118" width="56" height="16" as="geometry" />
         </mxCell>
         <mxCell id="l_https" value="HTTPS · 仅发送文字" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#6b7280;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
-          <mxGeometry x="990" y="199" width="140" height="16" as="geometry" />
+          <mxGeometry x="990" y="194" width="140" height="16" as="geometry" />
         </mxCell>
         <mxCell id="l_translation" value="中文译文" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#6b7280;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
-          <mxGeometry x="990" y="327" width="80" height="16" as="geometry" />
+          <mxGeometry x="990" y="331" width="80" height="16" as="geometry" />
         </mxCell>
         <mxCell id="l_playback" value="原声回放" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=11;fontColor=#6b7280;fontFamily=Microsoft YaHei;" vertex="1" parent="1">
           <mxGeometry x="800" y="480" width="70" height="16" as="geometry" />
@@ -110,7 +110,7 @@
         <mxCell id="leg3s" value="" style="rounded=0;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="legend">
           <mxGeometry x="12" y="80" width="28" height="14" as="geometry" />
         </mxCell>
-        <mxCell id="leg3t" value="云端翻译" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#374151;fontFamily=Microsoft YaHei;" vertex="1" parent="legend">
+        <mxCell id="leg3t" value="云端大模型翻译" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#374151;fontFamily=Microsoft YaHei;" vertex="1" parent="legend">
           <mxGeometry x="50" y="78" width="180" height="18" as="geometry" />
         </mxCell>
         <mxCell id="leg4s" value="" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="legend">

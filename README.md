@@ -36,7 +36,7 @@
 
 > 仅支持 Windows 11 x64。仓库不含 VoxGo 的打包运行库和模型，需要自己补齐。
 
-1. 安装 Python 3.12 x64、Git，并准备一个可用的 DeepSeek API Key。
+1. 安装 Python 3.12 x64、Git，并准备一个可用的大模型 API Key。项目不绑定某一家：DeepSeek、阿里云百炼、智谱、硅基流动等平台都可直接在 VoxGo 里切换，其它 OpenAI 兼容平台可通过 `VALTRANS_UPSTREAM_URL` 接入。
 2. 从上游 [VoxGo Releases](https://github.com/zxbb1190/VoxGo_game_voice_trans/releases) 下载 **0.7.1 Windows Lite** 包，解压到 `app/`，确保存在 `app/_internal/VoxGoApp.exe`。
 3. 用本仓库的 `app/voxgo/`、`app/main.py`、`app/config.json` 覆盖到 `app/` 对应位置。
 4. 在仓库根目录创建依赖环境并安装依赖：
@@ -47,8 +47,8 @@
 5. 首次启动 VoxGo 时按提示下载 Whisper `small` 模型（ModelScope 源）；离线环境需自行放到 `app/.models/modelscope/Systran/faster-whisper-small/`。
 6. 在 VoxGo 设置里把翻译设为 OpenAI 兼容接口：
    - 接口地址：`http://127.0.0.1:8766/v1/chat/completions`
-   - 模型：`deepseek-flash`（可换，桥会按模型名自动路由到对应平台）
-   - API Key：你自己的密钥
+   - 模型：按平台填写，桥会根据模型名自动路由（`deepseek-flash` → DeepSeek，`qwen-flash` → 阿里云百炼，`glm-4.7-flash` → 智谱，`tencent/Hunyuan-MT-7B` 等带 `/` 的模型 → 硅基流动；详见 [使用说明.md](使用说明.md#api--换模型)）
+   - API Key：对应平台的密钥
    - 源语言：日语（Beta）
 7. 双击 `启动翻译.cmd`。
 
@@ -56,10 +56,21 @@
 
 > 部分虚拟声卡驱动会在设备名后用括号显示驱动自己的名字（例如 `ValTrans 扬声器 (XXX Virtual Audio)`），这是驱动层信息，不影响本工具按 `ValTrans 扬声器` 匹配。
 
+### 使用其它大模型平台
+
+翻译桥内置了 DeepSeek、阿里云百炼、智谱、硅基流动的路由，但这只是默认配置，不是绑定。要用其它任意 OpenAI 兼容平台（如 Moonshot、OpenRouter、本机 Ollama 等），在启动前设置环境变量 `VALTRANS_UPSTREAM_URL` 为完整的 `/chat/completions` 地址即可，模型栏填该平台的模型名、Key 填该平台的密钥，例如：
+
+```powershell
+$env:VALTRANS_UPSTREAM_URL = "https://api.moonshot.cn/v1/chat/completions"
+.\runtime\venv312\Scripts\pythonw.exe .\bridge\valtrans_launcher.py
+```
+
+设置后桥会跳过内置路由，直接把请求发到这个地址；不设置时保持按模型名自动路由。
+
 ## 开源许可与声明
 
 - 本项目基于 [VoxGo](https://github.com/zxbb1190/VoxGo_game_voice_trans)（GPL-3.0），整体以 **GPL-3.0** 发布，见 [LICENSE](LICENSE)。分发修改版时请保留上游版权与许可声明，并提供对应源代码。
 - `app/voxgo/ui/_opencc/` 内的 OpenCC 组件遵循其自带 `LICENSE.txt` / `NOTICE.txt`。
 - `app/assets/speech-samples/` 来自 Google FLEURS，遵循 CC BY 4.0，署名见 `app/assets/speech-samples/ATTRIBUTION.md`。
 - 本项目为独立项目，未经 Riot Games 认可或授权；VALORANT、无畏契约、瓦罗兰特及相关商标归 Riot Games 所有。
-- 使用第三方云服务（如 DeepSeek）产生的费用和数据处理由使用者自行承担；请遵守游戏与云服务条款，并在采集/上传队友语音前征得同意。
+- 使用第三方云服务（如 DeepSeek、阿里云百炼、智谱、硅基流动等）产生的费用和数据处理由使用者自行承担；请遵守游戏与云服务条款，并在采集/上传队友语音前征得同意。

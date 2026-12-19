@@ -173,8 +173,16 @@ def is_already_chinese(text: str) -> bool:
 
 
 def upstream_route(model: str) -> tuple[str, str, str]:
-    """Infer a known provider from the model name typed in VoxGo's UI."""
+    """Infer a known provider from the model name typed in VoxGo's UI.
+
+    Set ``VALTRANS_UPSTREAM_URL`` to a full OpenAI-compatible
+    ``/chat/completions`` URL to bypass the built-in provider table and use
+    any other platform (Moonshot, OpenRouter, a local server, ...).
+    """
     raw = (model or "").strip()
+    custom_url = os.environ.get("VALTRANS_UPSTREAM_URL", "").strip()
+    if custom_url:
+        return "custom", custom_url, raw
     low = raw.lower()
     if low.startswith("deepseek-") or low == "deepseek-chat":
         return "deepseek", DEEPSEEK_URL, raw
